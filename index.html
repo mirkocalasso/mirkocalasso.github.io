@@ -219,7 +219,7 @@ pre,.scroll{overflow-x:auto}
       <div class="tbig" id="lvt">—</div>
     </section>
     <div class="c12 own actbar">
-      <div class="btns"><button class="pri" id="save" type="submit" form="f">Salva la sessione</button><button class="sec" id="reset" type="button">Annulla modifiche</button><span class="grow"></span><button class="sec" id="copy" type="button">Copia link per Giovanni</button><a class="btn wa" id="wa" href="#" target="_blank" rel="noopener">Avvisa Giovanni su WhatsApp</a></div>
+      <div class="btns"><button class="pri" id="save" type="submit" form="f">Salva la sessione</button><button class="sec" id="reset" type="button">Annulla modifiche</button><span class="grow"></span><button class="sec" id="copy" type="button">Copia link per Giovanni</button><a class="btn wa" id="wa" href="#">Avvisa Giovanni su WhatsApp</a></div>
       <div class="msg" id="msg" role="status"></div><div class="msg" id="cmsg" role="status"></div>
     </div>
 
@@ -301,7 +301,7 @@ function render(){
     tr.append(el("td","dt",dIt(r.data)),el("td",r.delta==null?"":"b "+cls(r.delta),r.delta==null?"—":sign(r.delta)),el("td","b",int(r.tot)));
     tr.tabIndex=0;tr.onclick=tr.onkeydown=e=>{if(e.type==="keydown"&&e.key!=="Enter")return;sel=r;if(canWrite&&!r.soloTotale){$("date").value=r.data;fillForm()}render();$("sesCard").scrollIntoView({behavior:"smooth",block:"start"})};tb.appendChild(tr)});
   renderSes();
-  if(last)$("wa").href="https://wa.me/?text="+encodeURIComponent(`Casse aggiornate ✅ ${dIt(last.data)}: ${last.delta==null?"":sign(last.delta)+" · "}Totale ${last.tot}€\n${APP_URL}`);
+  if(last)$("wa").href="gennarino://avvisa?text="+encodeURIComponent(`Casse aggiornate ✅ ${dIt(last.data)}: ${last.delta==null?"":sign(last.delta)+" · "}Totale ${last.tot}€\n${APP_URL}`);
   draw();
 }
 
@@ -343,6 +343,7 @@ $("f").addEventListener("submit",async e=>{e.preventDefault();const r=formRow(),
   try{const ex=rows.find(x=>x.data===r.data);r.totale=totale(r);r.inCorso=false;r.salvatoIl=new Date().toISOString();await saveSession(r);m.textContent=(ex?"Aggiornata":"Salvata")+" la sessione del "+dIt(r.data)+". Giovanni la vede tra circa un minuto.";sel=null}
   catch(err){m.textContent=errMsg(err)}
   b.disabled=false});
+$("wa").addEventListener("click",()=>{$("cmsg").textContent="Invio su WhatsApp nel gruppo Casse Gennarino sulla Luna… non toccare mouse e tastiera per qualche secondo."});
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(APP_URL);$("cmsg").textContent="Link copiato."}catch{$("cmsg").textContent=APP_URL}};
 
 /* spostamenti */
