@@ -179,7 +179,7 @@ pre,.scroll{overflow-x:auto}
 
     <section class="card c12" id="trCard">
       <h2>Spostamenti</h2>
-      <p class="sub own">Sposta soldi tra le casse a inizio sessione: i saldi si aggiornano da soli e il totale non cambia.</p>
+      <p class="sub own">Sposta soldi tra le casse a inizio sessione: i saldi si aggiornano da soli. Se Giovanni ti manda soldi scegli "Versamento di Giovanni": la cassa iniziale sale e il risultato della sessione non cambia.</p>
       <form id="tf" class="tform own" autocomplete="off">
         <label><span class="lbl">Da</span><select id="tda"></select></label>
         <span class="arrow" aria-hidden="true">→</span>
@@ -251,7 +251,8 @@ const dLong=s=>new Date(s+"T12:00").toLocaleDateString("it-IT",{weekday:"long",d
 const num=v=>{const n=parseFloat(String(v??"").replace(",","."));return isFinite(n)?n:0};
 const totale=r=>r.soloTotale?r.totale:Math.trunc(SALE.reduce((a,[k])=>a+num(r.sale?.[k]),0)+num(r.skrillMirko)+num(r.skrillDeby));
 const cls=n=>n>0?"w":n<0?"l":"";
-function withDelta(list){const s=[...list].sort((a,b)=>a.data<b.data?-1:1);return s.map((r,i)=>({...r,tot:totale(r),delta:i?totale(r)-totale(s[i-1]):null}))}
+const vers=list=>(list||[]).reduce((a,t)=>a+(t.da==="giov"?num(t.importo):0)-(t.a==="giov"?num(t.importo):0),0);
+function withDelta(list){const s=[...list].sort((a,b)=>a.data<b.data?-1:1);return s.map((r,i)=>({...r,tot:totale(r),vers:vers(r.spostamenti),delta:i?totale(r)-totale(s[i-1])-vers(r.spostamenti):null}))}
 const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
 const nameBox=(room,nick,alias)=>{const n=el("span","nm");n.append(el("b",null,room),el("span",null,alias?`${nick} · ${alias}`:nick));return n};
 
@@ -307,7 +308,7 @@ function render(){
 /* sessione */
 const ROWS=SALE.map(([k,room,nick,alias])=>({k,room,nick:alias?`${nick} · ${alias}`:nick,dec:false})).concat([{k:"skm",room:"Skrill",nick:"MIRKO",dec:true,f:"skrillMirko"},{k:"skd",room:"Skrill",nick:"DEBY",dec:true,f:"skrillDeby"}]);
 const getv=(r,x)=>x.f?num(r?.[x.f]):num(r?.sale?.[x.k]);
-const lab=k=>{const x=ROWS.find(y=>y.k===k);return x?`${x.room} ${x.nick.split(" · ")[0]}`:k};
+const lab=k=>{if(k==="giov")return"Giovanni";const x=ROWS.find(y=>y.k===k);return x?`${x.room} ${x.nick.split(" · ")[0]}`:k};
 const net=(list,k)=>(list||[]).reduce((a,t)=>a+(t.a===k?num(t.importo):0)-(t.da===k?num(t.importo):0),0);
 const fmt=(v,dec)=>dec?eur(v):int(v);
 let built=false;
@@ -317,7 +318,7 @@ function buildTbl(){const tb=$("tbody");tb.innerHTML="";
 function nameBoxS(x){const n=el("span","nm"),b=el("b","rm");if(LOGO[x.room]){const i=document.createElement("img");i.src=LOGO[x.room];i.alt="";i.width=20;i.height=20;b.appendChild(i)}b.append(el("span","rn",x.room),el("span","sep2","–"),el("span","nk",x.nick));n.append(b);return n}
 function today(){const n=new Date();if(n.getHours()<7)n.setDate(n.getDate()-1);return n.toLocaleDateString("sv-SE")}
 function baseFor(d){return rows.filter(r=>!r.soloTotale&&r.data<d).at(-1)}
-function formRow(){const sale={};SALE.forEach(([k])=>sale[k]=num($("s_"+k).value));return{data:$("date").value,sale,skrillMirko:num($("s_skm").value),skrillDeby:num($("s_skd").value),cassaIniziale:num(baseFor($("date").value)?.cassaIniziale)||2000,note:$("nota").value.trim(),spostamenti:trs}}
+function formRow(){const sale={};SALE.forEach(([k])=>sale[k]=num($("s_"+k).value));return{data:$("date").value,sale,skrillMirko:num($("s_skm").value),skrillDeby:num($("s_skd").value),cassaIniziale:(num(baseFor($("date").value)?.cassaIniziale)||2000)+vers(trs),note:$("nota").value.trim(),spostamenti:trs}}
 function fillForm(){if(!built)buildTbl();const d=$("date").value||today();$("date").value=d;const ex=all.find(r=>r.data===d&&!r.soloTotale),b=ex||baseFor(d)||{};trs=[...(ex?.spostamenti||[])];
   ROWS.forEach(x=>{const v=x.f?b[x.f]:b.sale?.[x.k];$("s_"+x.k).value=v??""});$("nota").value=ex?.note||"";$("save").textContent=ex&&!ex.inCorso?"Aggiorna la sessione":"Salva la sessione";renderSes()}
 function renderSes(){if(!built)buildTbl();
@@ -330,7 +331,7 @@ function renderSes(){if(!built)buildTbl();
     tr.children[1].textContent=canWrite?(b==null?"—":fmt(b,x.dec)):(c==null?"—":fmt(c,x.dec));if(!canWrite)tr.children[1].title="";
     const dv=(c!=null&&b!=null)?(x.dec?Math.round((c-b)*100)/100:Math.trunc(c)-Math.trunc(b)):0,v=tr.children[3];
     v.textContent=dv?(dv>0?"+":"−")+(x.dec?eur(Math.abs(dv)):int(Math.abs(dv))):(c==null||b==null?"":"0€");v.className="var "+(dv?cls(dv):"mu")});
-  const tot=cur?totale(cur):sel?.tot,prev=rows.filter(r=>r.data<d).at(-1),dl=prev&&tot!=null?tot-prev.tot:null;
+  const tot=cur?totale(cur):sel?.tot,prev=rows.filter(r=>r.data<d).at(-1),dl=prev&&tot!=null?tot-prev.tot-vers(tl):null;
   $("lvt").textContent=tot==null?"—":int(tot);const c=$("lvd");c.textContent=dl==null?"—":sign(dl);c.className="tbig "+(dl==null?"":cls(dl));$("sesTotL").textContent="Totale sessione · "+dIt(d);
   $("sesS").textContent=canWrite?(rows.some(r=>r.data===d)?"Sessione già salvata: stai modificando i saldi.":"Il saldo attuale include gli spostamenti di oggi. Scrivi i nuovi saldi e salva."):(sel?.soloTotale?"Per questa sessione è registrato solo il totale.":(sel?.note||"Saldi a fine sessione e variazione rispetto alla precedente."));
 }
@@ -347,6 +348,7 @@ $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(APP_URL);$("
 /* spostamenti */
 function fillSel(){const rooms=[...new Set(ROWS.map(x=>x.room))];
   ["tda","ta"].forEach(id=>{const s=$(id);s.innerHTML="";const ph=document.createElement("option");ph.value="";ph.textContent="Scegli…";ph.disabled=true;ph.selected=true;s.appendChild(ph);
+    const gg=document.createElement("optgroup");gg.label="Giovanni (cassa iniziale)";const go=document.createElement("option");go.value="giov";go.textContent=id==="tda"?"Versamento di Giovanni":"Restituzione a Giovanni";gg.appendChild(go);s.appendChild(gg);
     rooms.forEach(r=>{const g=document.createElement("optgroup");g.label=r;ROWS.filter(x=>x.room===r).forEach(x=>{const o=document.createElement("option");o.value=x.k;o.textContent=`${r} · ${x.nick.split(" · ")[0]}`;g.appendChild(o)});s.appendChild(g)})})}
 fillSel();
 function renderTr(list){const ul=$("tlist");ul.innerHTML="";
@@ -354,7 +356,7 @@ function renderTr(list){const ul=$("tlist");ul.innerHTML="";
   if(!list.length){ul.appendChild(el("li","empty",canWrite?"Nessuno spostamento per questa sessione.":""));return}
   list.forEach((t,i)=>{const li=el("li"),tx=el("span","tx");tx.append(el("b",null,eur(num(t.importo)))," da "+lab(t.da)+" → "+lab(t.a));li.appendChild(tx);
     if(canWrite){const b=el("button","sec","Annulla");b.type="button";b.onclick=()=>undoTr(i);li.appendChild(b)}ul.appendChild(li)})}
-function applyTr(t,s){const add=(k,v)=>{const i=$("s_"+k);i.value=String(Math.round((num(i.value)+v)*100)/100)};add(t.da,-s*num(t.importo));add(t.a,s*num(t.importo))}
+function applyTr(t,s){const add=(k,v)=>{if(k==="giov")return;const i=$("s_"+k);i.value=String(Math.round((num(i.value)+v)*100)/100)};add(t.da,-s*num(t.importo));add(t.a,s*num(t.importo))}
 async function persistTr(msg){const m=$("tmsg");
   const r=formRow(),ex=all.find(x=>x.data===r.data);r.totale=totale(r);r.inCorso=ex?!!ex.inCorso:true;if(ex?.salvatoIl)r.salvatoIl=ex.salvatoIl;
   try{await saveSession(r);m.textContent=msg}catch(err){m.textContent=errMsg(err)}}
