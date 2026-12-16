@@ -136,6 +136,12 @@ select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .ghf{display:flex;gap:10px;flex-wrap:wrap}.ghf input{flex:1;min-width:220px}
 .foot2{max-width:1200px;margin:-28px auto 0;padding:0 max(4vw,14px) 28px;text-align:center}.inst{background:none;border:0;color:#5b636c;font:inherit;font-size:13px;cursor:pointer;text-decoration:underline;min-height:32px}
 [data-static] .foot2{display:none}
+.notecard{box-shadow:inset 3px 0 0 var(--gold)}
+.nlbl{color:var(--gold);font-weight:700;font-size:13px;margin:0 0 6px}
+.ntxt{font-size:17px;font-weight:600;line-height:1.45;margin:0;white-space:pre-wrap;color:var(--ink)}
+#noteCard textarea{font-size:17px;color:var(--ink)}
+.ntag{display:inline-block;margin-left:10px;font-size:12px;font-weight:800;color:#1a1305;background:var(--gold);border-radius:999px;padding:2px 9px;vertical-align:1px}
+.tip .n{color:var(--gold);font-size:13px;font-weight:700;max-width:260px;white-space:normal;margin-top:4px}
 .hide{display:none!important}
 #toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,160%);background:#0d1f17;border:1px solid #2a6b4d;color:#fff;font-weight:700;padding:14px 20px;border-radius:14px;box-shadow:0 14px 34px #000c;transition:transform .35s;max-width:calc(100vw - 32px);z-index:9}
 #toast.on{transform:translate(-50%,0)}
@@ -177,6 +183,11 @@ pre,.scroll{overflow-x:auto}
       <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Andamento del totale delle casse"></svg><div class="tip" id="tip"></div></div>
     </section>
 
+    <section class="card c12 notecard hide" id="noteView">
+      <p class="nlbl" id="noteViewL">Note della sessione</p>
+      <p class="ntxt" id="noteViewT"></p>
+    </section>
+
     <section class="card c12" id="trCard">
       <h2>Spostamenti</h2>
       <p class="sub own">Sposta soldi tra le casse a inizio sessione: i saldi si aggiornano da soli. Se Giovanni ti manda soldi scegli "Versamento di Giovanni": la cassa iniziale sale e il risultato della sessione non cambia.</p>
@@ -204,9 +215,9 @@ pre,.scroll{overflow-x:auto}
       </form>
     </section>
 
-    <section class="card c12 own" id="noteCard">
+    <section class="card c12 own notecard" id="noteCard">
       <h2>Note</h2>
-      <p class="sub">Day2, tornei, qualsiasi cosa Giovanni debba sapere su questa sessione.</p>
+      <p class="sub">Day2, tornei, qualsiasi cosa Giovanni debba sapere: le vede in evidenza in cima alla sua pagina.</p>
       <textarea id="nota" form="f" rows="3" placeholder="Es. Abbiamo Day2 Special Luna"></textarea>
     </section>
 
@@ -278,7 +289,7 @@ function draw(){
 }
 const ro=new ResizeObserver(draw);ro.observe($("chart"));
 function showTip(i){const r=rows[i],p=pts[i],t=$("tip");if(!r||!p){t.classList.remove("on");return}
-  t.innerHTML="";t.append(el("div","d",dLong(r.data)));if(r.delta!=null)t.append(el("div","r "+cls(r.delta),"Sessione "+sign(r.delta)));t.append(el("div","t","Totale "+int(r.tot)));
+  t.innerHTML="";t.append(el("div","d",dLong(r.data)));if(r.delta!=null)t.append(el("div","r "+cls(r.delta),"Sessione "+sign(r.delta)));t.append(el("div","t","Totale "+int(r.tot)));if(r.note)t.append(el("div","n",r.note));
   const W=$("fig").clientWidth;t.style.left=Math.min(Math.max(p[0],90),W-90)+"px";t.style.top=p[1]+"px";t.classList.add("on")}
 const hideTip=()=>$("tip").classList.remove("on");
 $("chart").addEventListener("pointerover",e=>{const i=e.target.dataset?.i;if(i!=null)showTip(+i)});
@@ -298,7 +309,7 @@ function render(){
   const hh=$("hhead");if(!hh.firstChild){const tr=el("tr");tr.append(el("th",null,"Data"),el("th",null,"Sessione"),el("th",null,"Totale"));hh.appendChild(tr)}
   const tb=$("hist");tb.innerHTML="";
   [...rows].reverse().forEach(r=>{const tr=el("tr",r===sel?"sel":"");
-    tr.append(el("td","dt",dIt(r.data)),el("td",r.delta==null?"":"b "+cls(r.delta),r.delta==null?"—":sign(r.delta)),el("td","b",int(r.tot)));
+    const dtd=el("td","dt",dIt(r.data));if(r.note){const g=el("span","ntag","Nota");g.title=r.note;dtd.appendChild(g)}tr.append(dtd,el("td",r.delta==null?"":"b "+cls(r.delta),r.delta==null?"—":sign(r.delta)),el("td","b",int(r.tot)));
     tr.tabIndex=0;tr.onclick=tr.onkeydown=e=>{if(e.type==="keydown"&&e.key!=="Enter")return;sel=r;if(canWrite&&!r.soloTotale){$("date").value=r.data;fillForm()}render();$("sesCard").scrollIntoView({behavior:"smooth",block:"start"})};tb.appendChild(tr)});
   renderSes();
   if(false)$("wa").href=(`Casse aggiornate ✅ ${dIt(last.data)}: ${last.delta==null?"":sign(last.delta)+" · "}Totale ${last.tot}€\n${APP_URL}`);
@@ -333,7 +344,8 @@ function renderSes(){if(!built)buildTbl();
     v.textContent=dv?(dv>0?"+":"−")+(x.dec?eur(Math.abs(dv)):int(Math.abs(dv))):(c==null||b==null?"":"0€");v.className="var "+(dv?cls(dv):"mu")});
   const tot=cur?totale(cur):sel?.tot,prev=rows.filter(r=>r.data<d).at(-1),dl=prev&&tot!=null?tot-prev.tot-vers(tl):null;
   $("lvt").textContent=tot==null?"—":int(tot);const c=$("lvd");c.textContent=dl==null?"—":sign(dl);c.className="tbig "+(dl==null?"":cls(dl));$("sesTotL").textContent="Totale sessione · "+dIt(d);
-  $("sesS").textContent=canWrite?(rows.some(r=>r.data===d)?"Sessione già salvata: stai modificando i saldi.":"Il saldo attuale include gli spostamenti di oggi. Scrivi i nuovi saldi e salva."):(sel?.soloTotale?"Per questa sessione è registrato solo il totale.":(sel?.note||"Saldi a fine sessione e variazione rispetto alla precedente."));
+  {const nt=(!canWrite&&sel?.note)||"";$("noteView").classList.toggle("hide",!nt);if(nt){$("noteViewT").textContent=nt;$("noteViewL").textContent="Note della sessione del "+dIt(sel.data)}}
+  $("sesS").textContent=canWrite?(rows.some(r=>r.data===d)?"Sessione già salvata: stai modificando i saldi.":"Il saldo attuale include gli spostamenti di oggi. Scrivi i nuovi saldi e salva."):(sel?.soloTotale?"Per questa sessione è registrato solo il totale.":("Saldi a fine sessione e variazione rispetto alla precedente."));
 }
 $("date").value=today();
 $("f").addEventListener("input",e=>{if(e.target.id==="date")fillForm();else renderSes()});
